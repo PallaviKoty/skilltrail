@@ -75,3 +75,15 @@ Every create/edit/delete: pure function computes the next state → diff is writ
 ## Tests
 `npm test` – 23 tests covering all 14 required scenarios (consumption rules, make-ups, top-ups, FIFO, start/expiry, expired unused, edit/delete recalculation, duplicate prevention, insufficient balance warning, JSON round-trip) plus IndexedDB persistence (via `fake-indexeddb`) and sample-data removal.
 
+## Using it on your phone only (no laptop)
+1. **Publish once** (needs a free GitHub account):
+   ```powershell
+   gh auth login
+   gh repo create class-tracker --public --source . --push
+   ```
+   In the repo on github.com: *Settings -> Pages -> Source: GitHub Actions*. After ~2 minutes the app is at `https://<your-user>.github.io/class-tracker/`. (No personal data is in the code; your records live only in your browser.)
+2. **Move the current data**: on the laptop, Settings -> *Export complete JSON backup* (from the same address you've been using, e.g. `http://localhost:5173`). Send the file to the phone.
+3. **On the phone** open the HTTPS URL (any Wi-Fi or mobile data), add it to the home screen, then Settings -> *Import / restore JSON backup*.
+4. From then on, enter data on the phone; it is saved on the phone and works offline. The laptop copy no longer updates (no sync) - the phone becomes the master copy.
+5. Use Settings -> *Share backup* every few weeks (the app reminds you after 14 days).
+To change the code later: edit, `git commit`, `git push` - the site rebuilds automatically and your phone data stays untouched. Always open the app from the same URL.
