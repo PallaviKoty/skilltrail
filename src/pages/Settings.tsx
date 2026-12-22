@@ -1,6 +1,7 @@
 ﻿import { useRef, useState } from 'react';
 import { useStore } from '../store';
 import { attendanceCsv, backupAgeDays, downloadText, exportBackupJson, lastBackupAt, markBackup, parseBackup, paymentsCsv, shareBackup } from '../lib/backup';
+import { cloudEnabled, supabase } from '../lib/cloud';
 import { hasSampleData } from '../lib/sample';
 import type { DataState } from '../lib/types';
 import { Card, Modal, PageTitle, Warnings, btn } from '../components/ui';
@@ -59,13 +60,20 @@ export default function Settings() {
     <div className="space-y-5">
       <PageTitle>Settings</PageTitle>
 
-      <Card className="border-amber-300 bg-amber-50 text-sm text-amber-900">
-        <p className="font-semibold">⚠️ Your data lives only in this browser on this device.</p>
-        <p className="mt-1">
-          Clearing browser/site data, uninstalling the browser or using private mode can delete it. Your laptop and phone have separate databases.
-          Export a backup regularly, and use it to move data between devices.
-        </p>
-      </Card>
+      {cloudEnabled ? (
+        <Card className="space-y-3 border-emerald-300 bg-emerald-50 text-sm text-emerald-900">
+          <p className="font-semibold">☁️ Your data is saved to your account and syncs across devices.</p>
+          <button className={`${btn.secondary} w-full`} onClick={() => void supabase?.auth.signOut()}>Sign out</button>
+        </Card>
+      ) : (
+        <Card className="border-amber-300 bg-amber-50 text-sm text-amber-900">
+          <p className="font-semibold">⚠️ Your data lives only in this browser on this device.</p>
+          <p className="mt-1">
+            Clearing browser/site data, uninstalling the browser or using private mode can delete it. Your laptop and phone have separate databases.
+            Export a backup regularly, and use it to move data between devices.
+          </p>
+        </Card>
+      )}
 
       <Card className="space-y-3">
         <h2 className="text-lg font-bold">Backup &amp; restore</h2>

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Activity, DataState, PackageDraft, SessionDraft } from './lib/types';
-import { loadAll, persistDiff, replaceAll } from './lib/db';
+import { loadAll, persistDiff, replaceAll } from './lib/repo';
 import {
   applyActivity,
   applyPackage,
