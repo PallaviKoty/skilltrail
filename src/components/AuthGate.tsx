@@ -36,14 +36,20 @@ function SignIn() {
       return;
     }
     setBusy(true);
-    setMsg(null);
-    const { data, error } =
-      mode === 'in'
-        ? await supabase.auth.signInWithPassword({ email, password })
-        : await supabase.auth.signUp({ email, password });
-    setBusy(false);
-    if (error) setMsg(error.message);
-    else if (mode === 'up' && !data.session) setMsg('Account created. Check your email to confirm it, then sign in.');
+    setMsg(mode === 'up' ? 'Creating account…' : 'Signing in…');
+    try {
+      const { data, error } =
+        mode === 'in'
+          ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
+          : await supabase.auth.signUp({ email: email.trim(), password });
+      if (error) setMsg(error.message);
+      else if (mode === 'up' && !data.session) setMsg('Account created. Check your email and click the confirmation link, then sign in.');
+      else setMsg(null);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -77,7 +83,7 @@ function SignIn() {
         />
       </label>
       {msg && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-slate-700">
           {msg}
         </p>
       )}
