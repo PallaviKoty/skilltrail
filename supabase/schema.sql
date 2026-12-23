@@ -14,3 +14,6 @@ create policy "own records" on public.records
   for all to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
+
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.records to authenticated;

@@ -10,6 +10,7 @@ alter table public.profiles enable row level security;
 drop policy if exists "read own profile" on public.profiles;
 create policy "read own profile" on public.profiles for select to authenticated using (user_id = auth.uid());
 -- No insert/update policy: only the redeem-license Edge Function (service role) writes here.
+grant select on public.profiles to authenticated;
 
 create table if not exists public.owner_emails (email text primary key);
 alter table public.owner_emails enable row level security; -- no policies: invisible to the app
