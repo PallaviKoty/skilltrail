@@ -10,6 +10,7 @@ create table if not exists public.records (
 
 alter table public.records enable row level security;
 
+drop policy if exists "own records" on public.records;
 create policy "own records" on public.records
   for all to authenticated
   using (user_id = auth.uid())
