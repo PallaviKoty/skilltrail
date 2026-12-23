@@ -52,7 +52,7 @@ export default function App() {
   if (loading) return <div className="p-6 text-center text-slate-500">Loading…</div>;
 
   return (
-    <div className="mx-auto min-h-dvh max-w-5xl pb-28">
+    <div className="mx-auto min-h-dvh max-w-5xl pb-40">
       <main className="px-4 pt-4">
         {deviceData && (
           <div className="mb-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900">
@@ -94,6 +94,8 @@ export default function App() {
             </NavLink>
           ))}
         </div>
+        {/* Reserves room so Netlify's free-plan "Powered by Netlify" badge sits below the icons, not on top of them */}
+        <div className="h-12" aria-hidden />
       </nav>
     </div>
   );
