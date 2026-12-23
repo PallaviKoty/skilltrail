@@ -29,7 +29,9 @@ async function userId(): Promise<string> {
 }
 
 function check(error: { message: string } | null) {
-  if (error) throw new local.StorageError(`Cloud storage error: ${error.message}`, error);
+  if (!error) return;
+  if (error.message.startsWith('FREE_LIMIT:')) throw new local.StorageError(error.message.slice('FREE_LIMIT:'.length).trim(), error);
+  throw new local.StorageError(`Cloud storage error: ${error.message}`, error);
 }
 
 function toRows(uid: string, state: DataState): Row[] {
@@ -44,11 +46,10 @@ async function upsert(rows: Row[]) {
   }
 }
 
-/** Load this login's data. First sign-in: uploads whatever this browser already holds (keeps existing records). */
+/** Load this login's data. New accounts start empty; existing browser data is offered as an import in the app. */
 export async function loadAll(): Promise<DataState> {
   const uid = await userId();
   const out: DataState = { activities: [], packages: [], sessions: [] };
-  let count = 0;
   for (let from = 0; ; from += 1000) {
     const { data, error } = await client()
       .from('records')
@@ -58,16 +59,42 @@ export async function loadAll(): Promise<DataState> {
       .order('id')
       .range(from, from + 999);
     check(error);
-    for (const r of data ?? []) {
-      (out[r.store as StoreName] as unknown[]).push(r.data);
-      count++;
-    }
+    for (const r of data ?? []) (out[r.store as StoreName] as unknown[]).push(r.data);
     if (!data || data.length < 1000) break;
   }
-  if (count > 0) return out;
-  const seed = await local.loadAll();
-  await upsert(toRows(uid, seed));
-  return seed;
+  return out;
+}
+
+export type Plan = { pro: boolean; proUntil: string | null };
+
+export async function fetchPlan(): Promise<Plan> {
+  const { data, error } = await client().rpc('my_plan');
+  check(error);
+  return { pro: Boolean(data?.pro), proUntil: data?.pro_until ?? null };
+}
+
+async function callFunction(name: string, body?: unknown): Promise<void> {
+  const { error, response } = await client().functions.invoke(name, { body: body as Record<string, unknown> | undefined }) as {
+    error: { message: string; context?: Response } | null;
+    response?: Response;
+  };
+  if (!error) return;
+  let message = error.message;
+  try {
+    const j = await (error.context ?? response)?.json();
+    if (j?.error) message = j.error;
+  } catch {
+    /* keep default message */
+  }
+  throw new local.StorageError(message, error);
+}
+
+/** Checks a Payhip license key (or re-checks the saved one when omitted) and upgrades the account. */
+export const redeemLicense = (licenseKey?: string) => callFunction('redeem-license', { license_key: licenseKey });
+export const deleteAccount = () => callFunction('delete-account');
+
+export async function signOut() {
+  await client().auth.signOut();
 }
 
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

@@ -6,6 +6,7 @@ import { newId } from '../lib/accounting';
 import type { Activity, DayOfWeek } from '../lib/types';
 import { DAY_NAMES, formatTime, monthStart } from '../lib/dates';
 import { Card, Field, Modal, PageTitle, Warnings, btn, inputCls } from '../components/ui';
+import UpgradeCard from '../components/Upgrade';
 
 function ActivityForm({ activity, onClose }: { activity: Activity; onClose: () => void }) {
   const { saveActivity, toast } = useStore();
@@ -50,15 +51,22 @@ function ActivityForm({ activity, onClose }: { activity: Activity; onClose: () =
 }
 
 export default function Activities() {
-  const { state, today } = useStore();
+  const { state, today, canAddActivity } = useStore();
   const [edit, setEdit] = useState<Activity | null>(null);
+  const [upgrade, setUpgrade] = useState(false);
   const create = (): Activity => {
     const now = new Date().toISOString();
     return { id: newId('act'), name: '', dayOfWeek: 1, startTime: '17:00', endTime: '18:00', venue: '', color: '#10b981', active: true, scheduleStart: monthStart(today), createdAt: now, updatedAt: now };
   };
   return (
     <div>
-      <PageTitle action={<button className={btn.secondary} onClick={() => setEdit(create())}>＋ New</button>}>Activities</PageTitle>
+      <PageTitle action={<button className={btn.secondary} onClick={() => (canAddActivity ? setEdit(create()) : setUpgrade(true))}>＋ New</button>}>Activities</PageTitle>
+      {state.activities.length === 0 && (
+        <Card className="mb-3 text-center text-slate-600">
+          <p className="font-semibold">No activities yet</p>
+          <p className="mt-1 text-sm">Tap “＋ New” to add your child’s first class, such as swimming or piano.</p>
+        </Card>
+      )}
       <div className="grid gap-3 md:grid-cols-2">
         {state.activities.map((a) => (
           <Card key={a.id} className={a.active ? '' : 'opacity-60'}>
@@ -80,6 +88,11 @@ export default function Activities() {
         ))}
       </div>
       {edit && <ActivityForm activity={edit} onClose={() => setEdit(null)} />}
+      {upgrade && (
+        <Modal title="Upgrade to add more" onClose={() => setUpgrade(false)}>
+          <UpgradeCard reason="The free plan includes 1 activity. Upgrade to add as many as you like." />
+        </Modal>
+      )}
     </div>
   );
 }

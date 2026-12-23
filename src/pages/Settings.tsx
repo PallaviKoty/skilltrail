@@ -1,7 +1,8 @@
 ﻿import { useRef, useState } from 'react';
 import { useStore } from '../store';
 import { attendanceCsv, backupAgeDays, downloadText, exportBackupJson, lastBackupAt, markBackup, parseBackup, paymentsCsv, shareBackup } from '../lib/backup';
-import { cloudEnabled, supabase } from '../lib/cloud';
+import { cloudEnabled, deleteAccount, supabase } from '../lib/cloud';
+import UpgradeCard from '../components/Upgrade';
 import { hasSampleData } from '../lib/sample';
 import type { DataState } from '../lib/types';
 import { Card, Modal, PageTitle, Warnings, btn } from '../components/ui';
@@ -9,7 +10,16 @@ import { Card, Modal, PageTitle, Warnings, btn } from '../components/ui';
 const stamp = () => new Date().toISOString().slice(0, 10);
 
 export default function Settings() {
-  const { state, restore, toast, loadSample, clearSample, eraseRecords } = useStore();
+  const { state, restore, toast, loadSample, clearSample, eraseRecords, plan } = useStore();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const removeAccount = async () => {
+    try {
+      await deleteAccount();
+      await supabase?.auth.signOut();
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    }
+  };
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<{ data: DataState; name: string } | null>(null);
   const [importErrors, setImportErrors] = useState<string[]>([]);
@@ -61,10 +71,30 @@ export default function Settings() {
       <PageTitle>Settings</PageTitle>
 
       {cloudEnabled ? (
-        <Card className="space-y-3 border-emerald-300 bg-emerald-50 text-sm text-emerald-900">
-          <p className="font-semibold">☁️ Your data is saved to your account and syncs across devices.</p>
-          <button className={`${btn.secondary} w-full`} onClick={() => void supabase?.auth.signOut()}>Sign out</button>
-        </Card>
+        <>
+          <Card className="space-y-2 border-emerald-300 bg-emerald-50 text-sm text-emerald-900">
+            <p className="font-semibold">☁️ Your data is saved to your account and syncs across devices.</p>
+            <p>
+              Plan: <strong>{plan.pro ? 'Pro ⭐' : 'Free (1 activity)'}</strong>
+              {plan.pro && plan.proUntil && <span> · renews automatically while your subscription is active</span>}
+            </p>
+          </Card>
+          {!plan.pro && <UpgradeCard />}
+          <Card className="space-y-3">
+            <h2 className="text-lg font-bold">Account</h2>
+            <button className={`${btn.secondary} w-full`} onClick={() => void supabase?.auth.signOut()}>Sign out</button>
+            <button className={`${btn.danger} w-full`} onClick={() => setConfirmDelete(true)}>Delete my account and all data</button>
+          </Card>
+          {confirmDelete && (
+            <Modal
+              title="Delete account?"
+              onClose={() => setConfirmDelete(false)}
+              footer={<button className={`${btn.danger} w-full`} onClick={removeAccount}>Yes, delete everything</button>}
+            >
+              <p className="text-slate-700">This permanently deletes your account, activities, packages and class records. It cannot be undone. Export a backup first if you may need it.</p>
+            </Modal>
+          )}
+        </>
       ) : (
         <Card className="border-amber-300 bg-amber-50 text-sm text-amber-900">
           <p className="font-semibold">⚠️ Your data lives only in this browser on this device.</p>

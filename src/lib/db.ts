@@ -115,6 +115,24 @@ export async function loadAll(): Promise<DataState> {
 
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Read this browser's saved data without seeding defaults. Returns null when there is nothing worth importing. */
+export async function peekAll(): Promise<DataState | null> {
+  try {
+    return await run(async (db) => {
+      const tx = db.transaction(STORES, 'readonly');
+      const [activities, packages, sessions] = await Promise.all([
+        reqToPromise(tx.objectStore('activities').getAll() as IDBRequest<Activity[]>),
+        reqToPromise(tx.objectStore('packages').getAll() as IDBRequest<Package[]>),
+        reqToPromise(tx.objectStore('sessions').getAll() as IDBRequest<ClassSession[]>),
+      ]);
+      const real = packages.some((p) => !p.isSample) || sessions.some((s) => !s.isSample);
+      return real ? { activities, packages, sessions } : null;
+    });
+  } catch {
+    return null;
+  }
+}
+
 /** Persist the difference between two states atomically (single transaction). */
 export async function persistDiff(prev: DataState, next: DataState): Promise<void> {
   const ops: { store: StoreName; put?: unknown; del?: string }[] = [];

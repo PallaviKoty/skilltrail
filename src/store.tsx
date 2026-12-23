@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Activity, DataState, PackageDraft, SessionDraft } from './lib/types';
-import { loadAll, persistDiff, replaceAll } from './lib/repo';
+import { FREE_ACTIVITY_LIMIT, fetchPlan, loadAll, peekDeviceData, persistDiff, replaceAll, type Plan } from './lib/repo';
+import { redeemLicense } from './lib/cloud';
 import {
   applyActivity,
   applyPackage,
@@ -35,7 +36,15 @@ interface Store {
   loadSample: () => Promise<void>;
   clearSample: () => Promise<void>;
   eraseRecords: () => Promise<void>;
+  plan: Plan;
+  canAddActivity: boolean;
+  refreshPlan: () => Promise<void>;
+  deviceData: DataState | null;
+  importDeviceData: () => Promise<void>;
+  dismissDeviceData: () => void;
 }
+
+const IMPORT_DONE_KEY = 'skilltrail-device-import-done';
 
 const Ctx = createContext<Store | null>(null);
 
@@ -53,8 +62,33 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [today, setToday] = useState(todayISO());
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [nonce, setNonce] = useState(0);
+  const [plan, setPlan] = useState<Plan>({ pro: true, proUntil: null });
+  const [deviceData, setDeviceData] = useState<DataState | null>(null);
   // Serialise writes so persisted state never interleaves.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+
+  const refreshPlan = useCallback(async () => {
+    setPlan(await fetchPlan());
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let p = await fetchPlan().catch(() => null);
+      if (p?.proUntil) {
+        await redeemLicense().catch(() => undefined); // re-checks the saved key so a cancelled subscription lapses
+        p = await fetchPlan().catch(() => p);
+      }
+      if (!cancelled && p) setPlan(p);
+      if (!localStorage.getItem(IMPORT_DONE_KEY)) {
+        const dev = await peekDeviceData();
+        if (!cancelled) setDeviceData(dev);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [nonce]);
 
   useEffect(() => {
     let cancelled = false;
@@ -134,8 +168,29 @@ export function DataProvider({ children }: { children: ReactNode }) {
       loadSample: () => mutate((cur) => ({ next: addSampleData(cur, todayISO()), result: undefined })),
       clearSample: () => mutate((cur) => ({ next: removeSampleData(cur), result: undefined })),
       eraseRecords: () => mutate((cur) => ({ next: { ...cur, packages: [], sessions: [] }, result: undefined })),
+      plan,
+      canAddActivity: plan.pro || state.activities.length < FREE_ACTIVITY_LIMIT,
+      refreshPlan,
+      deviceData,
+      importDeviceData: async () => {
+        const dev = deviceData;
+        if (!dev) return;
+        await mutate((cur) => {
+          const merge = <T extends { id: string }>(a: T[], b: T[]) => [...a, ...b.filter((x) => !a.some((y) => y.id === x.id))];
+          return {
+            next: { activities: merge(cur.activities, dev.activities), packages: merge(cur.packages, dev.packages), sessions: merge(cur.sessions, dev.sessions) },
+            result: undefined,
+          };
+        });
+        localStorage.setItem(IMPORT_DONE_KEY, '1');
+        setDeviceData(null);
+      },
+      dismissDeviceData: () => {
+        localStorage.setItem(IMPORT_DONE_KEY, '1');
+        setDeviceData(null);
+      },
     }),
-    [state, loading, loadError, today, toast, mutate],
+    [state, loading, loadError, today, toast, mutate, plan, deviceData, refreshPlan],
   );
 
   return (
