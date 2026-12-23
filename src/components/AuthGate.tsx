@@ -25,23 +25,23 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 }
 
 function SignIn() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  async function submit(mode: 'in' | 'up') {
-    if (!supabase || !email || password.length < 6) {
-      setMsg('Enter your email and a password of at least 6 characters.');
-      return;
-    }
+  async function submit(mode: 'in' | 'up', form: HTMLFormElement) {
+    const fd = new FormData(form);
+    const em = String(fd.get('email') ?? '').trim();
+    const pw = String(fd.get('password') ?? '');
+    if (!supabase) return;
+    if (!em) return setMsg('Please enter your email.');
+    if (pw.length < 6) return setMsg(`Password must be at least 6 characters (you entered ${pw.length}).`);
     setBusy(true);
     setMsg(mode === 'up' ? 'Creating account…' : 'Signing in…');
     try {
       const { data, error } =
         mode === 'in'
-          ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
-          : await supabase.auth.signUp({ email: email.trim(), password });
+          ? await supabase.auth.signInWithPassword({ email: em, password: pw })
+          : await supabase.auth.signUp({ email: em, password: pw });
       if (error) setMsg(error.message);
       else if (mode === 'up' && !data.session) setMsg('Account created. Check your email and click the confirmation link, then sign in.');
       else setMsg(null);
@@ -57,7 +57,7 @@ function SignIn() {
       className="mx-auto mt-16 max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow"
       onSubmit={(e) => {
         e.preventDefault();
-        void submit('in');
+        void submit('in', e.currentTarget);
       }}
     >
       <h1 className="text-xl font-bold text-slate-800">SkillTrail</h1>
@@ -66,20 +66,18 @@ function SignIn() {
         Email
         <input
           type="email"
+          name="email"
           autoComplete="email"
           className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
         />
       </label>
       <label className="block text-sm font-medium text-slate-700">
         Password
         <input
           type="password"
+          name="password"
           autoComplete="current-password"
           className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
         />
       </label>
       {msg && (
@@ -90,7 +88,7 @@ function SignIn() {
       <button type="submit" className={`${btn.primary} w-full`} disabled={busy}>
         Sign in
       </button>
-      <button type="button" className="w-full text-sm font-semibold text-indigo-700" disabled={busy} onClick={() => void submit('up')}>
+      <button type="button" className="w-full text-sm font-semibold text-indigo-700" disabled={busy} onClick={(e) => void submit('up', e.currentTarget.form!)}>
         Create account
       </button>
     </form>
