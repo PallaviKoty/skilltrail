@@ -24,29 +24,43 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+type Msg = { kind: 'info' | 'ok' | 'error'; text: string };
+
+function friendly(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes('not confirmed')) return 'Your email is not confirmed yet. Open the confirmation email we sent you, click the link, then sign in here.';
+  if (m.includes('invalid login')) return 'Wrong email or password. If you have not created an account yet, click "Create account".';
+  if (m.includes('already registered')) return 'This email already has an account. Click "Sign in" instead.';
+  if (m.includes('rate limit')) return 'Too many emails were sent. Please wait a few minutes and try again.';
+  return message;
+}
+
 function SignIn() {
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<Msg | null>(null);
 
   async function submit(mode: 'in' | 'up', form: HTMLFormElement) {
     const fd = new FormData(form);
     const em = String(fd.get('email') ?? '').trim();
     const pw = String(fd.get('password') ?? '');
     if (!supabase) return;
-    if (!em) return setMsg('Please enter your email.');
-    if (pw.length < 6) return setMsg(`Password must be at least 6 characters (you entered ${pw.length}).`);
+    if (!em) return setMsg({ kind: 'error', text: 'Please enter your email.' });
+    if (pw.length < 6) return setMsg({ kind: 'error', text: `Password must be at least 6 characters (you entered ${pw.length}).` });
     setBusy(true);
-    setMsg(mode === 'up' ? 'Creating account…' : 'Signing in…');
+    setMsg({ kind: 'info', text: mode === 'up' ? 'Creating your account…' : 'Signing in…' });
     try {
-      const { data, error } =
-        mode === 'in'
-          ? await supabase.auth.signInWithPassword({ email: em, password: pw })
-          : await supabase.auth.signUp({ email: em, password: pw });
-      if (error) setMsg(error.message);
-      else if (mode === 'up' && !data.session) setMsg('Account created. Check your email and click the confirmation link, then sign in.');
-      else setMsg(null);
+      if (mode === 'in') {
+        const { error } = await supabase.auth.signInWithPassword({ email: em, password: pw });
+        setMsg(error ? { kind: 'error', text: friendly(error.message) } : null);
+      } else {
+        const { data, error } = await supabase.auth.signUp({ email: em, password: pw, options: { emailRedirectTo: window.location.origin } });
+        if (error) setMsg({ kind: 'error', text: friendly(error.message) });
+        else if (data.user && data.user.identities?.length === 0) setMsg({ kind: 'error', text: friendly('already registered') });
+        else if (!data.session) setMsg({ kind: 'ok', text: `✅ Account created! We sent a confirmation email to ${em}. Open it and click the link, then come back here and sign in.` });
+        else setMsg(null);
+      }
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
+      setMsg({ kind: 'error', text: e instanceof Error ? e.message : 'Something went wrong. Please try again.' });
     } finally {
       setBusy(false);
     }
@@ -81,8 +95,13 @@ function SignIn() {
         />
       </label>
       {msg && (
-        <p role="alert" className="text-sm text-slate-700">
-          {msg}
+        <p
+          role="alert"
+          className={`rounded-xl p-3 text-sm font-medium ${
+            msg.kind === 'ok' ? 'bg-emerald-50 text-emerald-800' : msg.kind === 'error' ? 'bg-red-50 text-red-700' : 'bg-slate-100 text-slate-700'
+          }`}
+        >
+          {msg.text}
         </p>
       )}
       <button type="submit" className={`${btn.primary} w-full`} disabled={busy}>
