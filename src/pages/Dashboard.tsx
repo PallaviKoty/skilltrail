@@ -7,7 +7,6 @@ import { Card, PageTitle, Stat, btn } from '../components/ui';
 import SessionModal, { type SessionTarget } from '../components/SessionModal';
 import { hasSampleData } from '../lib/sample';
 import { PackageFormModal } from '../components/Packages';
-import { backupAgeDays } from '../lib/backup';
 
 export default function Dashboard() {
   const { state, today, saveSession, toast, loadSample } = useStore();
@@ -73,23 +72,11 @@ export default function Dashboard() {
           </div>
         </Card>
       )}
-      {(state.packages.length > 0 || state.sessions.length > 0) && (backupAgeDays() === null || backupAgeDays()! > 14) && (
-        <Card className="border-amber-300 bg-amber-50 text-sm">
-          💾 {backupAgeDays() === null ? 'You have not backed up this data yet.' : 'Your last backup is over 2 weeks old.'} <Link className="font-semibold underline" to="/settings">Back up now</Link>
-        </Card>
-      )}
       {hasSampleData(state) && (
         <Card className="border-fuchsia-200 bg-fuchsia-50 text-sm">
           Sample data is loaded (marked SAMPLE). Remove it in <Link className="font-semibold underline" to="/settings">Settings</Link> – real records are not affected.
         </Card>
       )}
-
-      <section aria-label="Overall statistics" className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Card><Stat label="Attended this month" value={stats.attendedThisMonth} tone="good" /></Card>
-        <Card><Stat label="Missed this month" value={stats.missedThisMonth} tone={stats.missedThisMonth ? 'bad' : undefined} /></Card>
-        <Card><Stat label="Make-ups pending" value={stats.makeupsPending} tone={stats.makeupsPending ? 'warn' : undefined} /></Card>
-        <Card><Stat label="Upcoming this week" value={stats.upcomingThisWeek.length} /></Card>
-      </section>
 
       <section>
         <h2 className="mb-2 text-lg font-bold">Quick attendance</h2>
